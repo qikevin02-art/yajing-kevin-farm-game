@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8fd0ff">
+<title>雅静大王与凯文大王 · 联机农场</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="labels"></div>
+
+<!-- 顶部 HUD -->
+<header id="hud" class="hidden">
+  <div class="hud-pill" id="hud-clock">🌱 第 1 天 06:00</div>
+  <div class="hud-pill" id="hud-coins">🪙 200</div>
+  <div class="hud-pill" id="hud-room">房间 ----</div>
+  <div class="hud-spacer"></div>
+  <button class="hud-btn" id="btn-goals" title="目标">🎯</button>
+  <button class="hud-btn" id="btn-bag" title="背包">🎒</button>
+  <button class="hud-btn" id="btn-menu" title="菜单">☰</button>
+</header>
+
+<!-- 两人体力卡 -->
+<div id="stamina-cards" class="hidden">
+  <div class="stamina-card" id="card-yajing">
+    <span class="stamina-name">雅静大王</span>
+    <span class="stamina-dot" id="dot-yajing"></span>
+    <div class="stamina-bar"><div class="stamina-fill" id="fill-yajing"></div></div>
+  </div>
+  <div class="stamina-card" id="card-kevin">
+    <span class="stamina-name">凯文大王</span>
+    <span class="stamina-dot" id="dot-kevin"></span>
+    <div class="stamina-bar"><div class="stamina-fill" id="fill-kevin"></div></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<div id="event-feed"></div>
+<div id="interact-hint" class="hidden"></div>
+
+<!-- 工具栏 -->
+<nav id="toolbar" class="hidden">
+  <button class="tool-btn" data-tool="hoe">⛏️<span>锄头</span></button>
+  <button class="tool-btn" data-tool="seed">🌱<span id="seed-label">胡萝卜种</span></button>
+  <button class="tool-btn" data-tool="water">💧<span>水壶</span></button>
+  <button class="tool-btn" data-tool="axe">🪓<span>斧头</span></button>
+  <button class="tool-btn" data-tool="hand">✋<span>小手</span></button>
+</nav>
+
+<!-- 摇杆与按钮 -->
+<div id="controls" class="hidden">
+  <div id="joystick"><div id="joystick-knob"></div><span id="joystick-name">雅静大王</span></div>
+  <div id="action-buttons">
+    <button id="btn-jump">⬆️<span>跳跃</span></button>
+    <button id="btn-interact">✨<span>互动</span></button>
+  </div>
+</div>
+
+<!-- 底部抽屉 -->
+<section id="drawer" class="hidden">
+  <div id="drawer-handle"></div>
+  <h2 id="drawer-title"></h2>
+  <div id="drawer-body"></div>
+  <button id="drawer-close">收起</button>
+</section>
+
+<!-- 大厅 -->
+<main id="lobby">
+  <div id="lobby-card">
+    <h1>雅静大王与凯文大王</h1>
+    <p class="lobby-sub">3D 双人联机农场 · 两台手机，一人一位大王</p>
+
+    <div id="char-select">
+      <button class="char-card selected" data-char="yajing">
+        <span class="char-emoji">🎀</span>
+        <strong>雅静大王</strong>
+        <small>粉色睡衣 · 荷叶边睡帽 · 头顶小芽</small>
+      </button>
+      <button class="char-card" data-char="kevin">
+        <span class="char-emoji">🍊</span>
+        <strong>凯文大王</strong>
+        <small>黄裤衩 · 头顶小橙子 · 斜挎小包</small>
+      </button>
+    </div>
+
+    <button id="btn-create" class="primary-btn">🏡 创建农场房间</button>
+
+    <div class="join-row">
+      <input id="room-input" maxlength="6" placeholder="输入 6 位房间号" autocomplete="off" autocapitalize="characters">
+      <button id="btn-join" class="secondary-btn">加入农场</button>
+    </div>
+
+    <button id="btn-resume" class="ghost-btn hidden">↩️ 继续上次的农场</button>
+    <p id="lobby-error" class="hidden"></p>
+    <p class="lobby-tip">创建房间后，把邀请链接或房间号发给对方；对方选另一位大王即可进入同一个农场。</p>
+  </div>
+</main>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

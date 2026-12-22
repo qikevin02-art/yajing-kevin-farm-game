@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"雅静大王与凯文大王的 3D 双人联机农场小游戏（Render 免费版可部署）","engines":{"node":">=18"},"main":"server.js","name":"yajing-kevin-farm-game","scripts":{"start":"node server.js"},"version":"1.0.0"}
