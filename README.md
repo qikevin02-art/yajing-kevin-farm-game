@@ -2,7 +2,10 @@
 
 一款可以在手机浏览器里玩的 3D 双人联机农场小游戏：两个人各拿一台手机，通过**房间号或邀请链接**加入同一个农场，一人控制**雅静大王**（粉色睡衣、白色荷叶边睡帽、头顶小芽），一人控制**凯文大王**（黄裤衩、头顶小橙子、浅绿色斜挎小包）。
 
-为简单部署而设计：一个 Node.js 服务同时提供游戏页面和 WebSocket 联机同步，可以直接从 GitHub 部署到 [Render](https://render.com) 免费版。
+两种部署方式，游戏逻辑一致：
+
+- **Cloudflare Workers + Durable Objects（推荐，免费且不用绑卡）**：`src/worker.js` + `wrangler.jsonc`，农场状态持久化保存，休眠/重启后进度还在。
+- **Node.js / Render**：`server.js` 一个服务同时提供游戏页面和 WebSocket 联机同步。注意 Render 免费版现在要求先绑定支付方式（选免费计划也要绑卡，页面称不启动付费服务不收费）。
 
 ## 玩法
 
@@ -41,7 +44,44 @@ git push -u origin main
 
 > 本仓库使用 MIT 许可证（见根目录 `LICENSE`）。人物形象的权利请在公开使用前自行确认。
 
+## 部署到 Cloudflare Workers 免费版（不用绑卡，推荐）
+
+一个房间对应一个 Durable Object 实例，WebSocket 用 Hibernation API，农场状态存在 Durable Object 的 SQLite 存储里，休眠或重新部署后房间号和进度都不会丢。
+
+前置条件：一个免费的 [Cloudflare 账号](https://dash.cloudflare.com/sign-up)（注册不需要绑卡），电脑装好 Node.js 18 或更高版本。
+
+```bash
+# 1. 登录 Cloudflare（会打开浏览器授权）
+npx wrangler login
+
+# 2. 在项目根目录部署（读取 wrangler.jsonc）
+npx wrangler deploy
+```
+
+部署成功后会得到默认域名 `https://yajing-kevin-farm-game.<你的子域名>.workers.dev`，这就是游戏入口，邀请方式与下文一致（房间号 / `?room=` 邀请链接）。健康检查路径是 `/healthz`。
+
+本地开发与测试：
+
+```bash
+npx wrangler dev --port 8787   # 本地跑 Cloudflare 版
+node test/cloudflare-test.mjs  # 双客户端联机测试（创建/加入/种地/重连等）
+```
+
+免费版额度（两个人玩绰绰有余）：
+
+- Workers 请求 10 万次/天；静态页面文件走 Static Assets，不占 Worker 请求额度。
+- Durable Objects 免费版包含请求与存储额度；WebSocket 入站消息按 20:1 折算计费，位置上报约 12 次/秒/人，两人连续玩几小时也在额度内。
+- 空闲时 Durable Object 自动休眠，不产生常驻费用；有人打开游戏会自动唤醒，农场进度保留。
+
+注意事项：
+
+- **国内访问**：`*.workers.dev` 默认域名在国内网络下可能不稳定（打不开或很慢）。解决办法是绑定自己的域名：在 Cloudflare 控制台把域名接入 Cloudflare 后，到 Workers & Pages → 本项目 → Settings → Domains & Routes 添加 Custom Domain，按提示完成即可；绑好后邀请链接会自动使用新域名。部署前请用两台手机在真实网络下实测。
+- 客户端 Three.js 仍从 CDN 加载，网络受限时页面框架能开但 3D 可能加载慢。
+- 房间在所有玩家都「离开房间」后会被删除并释放房间号；只是关页面/断线的话角色和进度会保留，刷新即可重连。
+
 ## 部署到 Render 免费版
+
+> ⚠️ Render 免费版现在要求先绑定支付方式才能创建服务（即使选 $0 免费计划）。不想绑卡请用上面的 Cloudflare 部署。
 
 仓库里已经带了 `render.yaml`，两种方式都可以：
 
@@ -81,17 +121,21 @@ git push -u origin main
 
 ```
 .
-├── server.js          # Node 服务器：静态文件 + WebSocket 房间/农场同步（状态权威在服务端）
+├── src/worker.js      # Cloudflare 版：Worker 入口 + 房间 Durable Object（状态持久化）
+├── wrangler.jsonc     # Cloudflare 部署配置（Static Assets + Durable Objects）
+├── server.js          # Node 版服务器：静态文件 + WebSocket 房间/农场同步
 ├── public/
 │   ├── index.html     # 页面结构（大厅、HUD、抽屉、摇杆）
 │   ├── style.css      # 手机优先的界面样式
-│   └── game.js        # Three.js 3D 场景、人物建模、操作与同步客户端
+│   └── game.js        # Three.js 3D 场景、人物建模、操作与同步客户端（双模式兼容）
+├── test/
+│   └── cloudflare-test.mjs  # Cloudflare 版双客户端联机测试
 ├── package.json
 ├── render.yaml        # Render Blueprint 配置（免费版）
 └── README.md
 ```
 
-技术说明：客户端通过 CDN 加载 Three.js（HTTPS，Render 上可直接使用）；联机使用 WebSocket，位置约 12 次/秒上报并在对方画面插值平滑，农场动作由服务端校验（不会重复收获、重复扣钱）。
+技术说明：客户端通过 CDN 加载 Three.js；联机使用 WebSocket，位置约 12 次/秒上报并在对方画面插值平滑，农场动作由服务端校验（不会重复收获、重复扣钱）。Cloudflare 版创建房间走 `POST /api/create`、加入走 `/ws?room=房间号&character=&token=`，Node 版走连接后发送 create/join 消息，客户端会自动识别并兼容两种模式。
 
 ## 许可证
 

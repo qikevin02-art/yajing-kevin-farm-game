@@ -1,0 +1,39 @@
+{
+  // 雅静大王与凯文大王 · 联机农场（Cloudflare Workers + Durable Objects 免费版）
+  // 部署：npx wrangler login && npx wrangler deploy
+  // 默认域名：https://yajing-kevin-farm-game.<你的子域名>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yajing-kevin-farm-game",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+
+  // 静态文件（游戏页面）由 Workers Static Assets 免费提供；
+  // /api/create、/ws、/healthz 不匹配静态文件，会落到 Worker 处理。
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  // 一个房间一个 Durable Object 实例（按房间号 idFromName 路由）
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "FarmRoom"
+      }
+    ]
+  },
+
+  // SQLite backend：免费版可用，农场状态持久化在 DO storage
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["FarmRoom"]
+    }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+}

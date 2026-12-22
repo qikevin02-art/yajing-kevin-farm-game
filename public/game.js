@@ -486,13 +486,19 @@ function updateCharacter(c, dt, t) {
 }
 
 /* ============ 联网 ============ */
-function wsUrl() {
+// 双模式兼容：
+// - Cloudflare 版：POST /api/create 建房，WebSocket 用 /ws?room=&character=&token= 加入
+// - Node/Render 版：无 /api/create（404），回退到连接后发送 create/join 消息
+// 两种模式下连接后都会补发一条 join 消息：Node 版靠它加入，Cloudflare 版会忽略。
+function wsUrl(target) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}`;
+  const base = `${proto}//${location.host}/ws`;
+  if (!target) return base;
+  return `${base}?room=${encodeURIComponent(target.code)}&character=${encodeURIComponent(target.character)}&token=${encodeURIComponent(token)}`;
 }
-function connect(onOpen) {
+function connect(target, onOpen) {
   if (ws && ws.readyState <= 1) { if (ws.readyState === 1) onOpen(); else ws.addEventListener('open', onOpen, { once: true }); return; }
-  ws = new WebSocket(wsUrl());
+  ws = new WebSocket(wsUrl(target));
   ws.addEventListener('open', onOpen);
   ws.addEventListener('message', (ev) => {
     let msg;
@@ -503,7 +509,7 @@ function connect(onOpen) {
     if (joined) {
       toast('连接断开啦，正在重新连接…', 4000);
       setTimeout(() => {
-        if (roomCode) connect(() => send({ type: 'join', code: roomCode, character: myChar, token }));
+        if (roomCode) connect({ code: roomCode, character: myChar }, () => send({ type: 'join', code: roomCode, character: myChar, token }));
       }, 1500);
     }
   });
@@ -597,12 +603,32 @@ if (lastRoom && lastRoom.code) {
   btn.classList.remove('hidden');
   btn.addEventListener('click', () => {
     myChar = lastRoom.character;
-    connect(() => send({ type: 'join', code: lastRoom.code, character: myChar, token }));
+    connect({ code: lastRoom.code, character: myChar }, () => send({ type: 'join', code: lastRoom.code, character: myChar, token }));
   });
 }
-$('btn-create').addEventListener('click', () => {
+$('btn-create').addEventListener('click', async () => {
   els.lobbyError.classList.add('hidden');
-  connect(() => send({ type: 'create', character: myChar, token }));
+  // Cloudflare 版：先用 HTTP 创建房间拿到房间号，再用房间号连 WebSocket
+  try {
+    const res = await fetch('/api/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ character: myChar, token }),
+    });
+    if (res.ok) {
+      const { code } = await res.json();
+      connect({ code, character: myChar }, () => send({ type: 'join', code, character: myChar, token }));
+      return;
+    }
+    if (res.status !== 404 && res.status !== 405) {
+      const data = await res.json().catch(() => ({}));
+      els.lobbyError.textContent = data.error || '创建房间失败，请重试。';
+      els.lobbyError.classList.remove('hidden');
+      return;
+    }
+  } catch { /* 网络异常时走下面的 Node 版回退 */ }
+  // Node/Render 版回退：连接后发送 create 消息
+  connect(null, () => send({ type: 'create', character: myChar, token }));
 });
 $('btn-join').addEventListener('click', () => {
   const code = els.roomInput.value.trim().toUpperCase();
@@ -612,7 +638,7 @@ $('btn-join').addEventListener('click', () => {
     return;
   }
   els.lobbyError.classList.add('hidden');
-  connect(() => send({ type: 'join', code, character: myChar, token }));
+  connect({ code, character: myChar }, () => send({ type: 'join', code, character: myChar, token }));
 });
 
 /* ============ 输入：摇杆 + 键盘 ============ */
